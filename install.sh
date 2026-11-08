@@ -11,7 +11,7 @@ ENV_FILE="${MSC_ENV_FILE:-$HOME/.config/mes-skills-claude/.env}"
 MODE="link"        # link = symlinks (git pull met tout à jour) | copy
 DRY=0
 DO_SKILLS=1 DO_PLUGINS=1 DO_MCP=1 DO_AGENT_REACH=1
-WITH_STRIX_CLI=0 WITH_HEADROOM=0 WITH_OMNIROUTE=0
+WITH_HEADROOM=0 WITH_OMNIROUTE=0
 
 usage() {
 cat <<'EOF'
@@ -25,10 +25,9 @@ Par défaut : skills + plugin claude-mem + Agent Reach + connecteurs MCP.
   --no-plugins        Ne pas installer claude-mem
   --no-mcp            Ne pas configurer les connecteurs MCP
   --no-agent-reach    Ne pas installer Agent Reach
-  --with-strix-cli    Installer aussi le CLI Strix (pentest, nécessite Docker)
   --with-headroom     Installer Headroom en mode MCP (compression de contexte)
   --with-omniroute    Installer OmniRoute (passerelle LLM) - lire le README avant !
-  --all-tools         = --with-strix-cli --with-headroom
+  --all-tools         = --with-headroom
   -h, --help          Cette aide
 EOF
 }
@@ -41,10 +40,9 @@ for a in "$@"; do
     --no-plugins) DO_PLUGINS=0 ;;
     --no-mcp) DO_MCP=0 ;;
     --no-agent-reach) DO_AGENT_REACH=0 ;;
-    --with-strix-cli) WITH_STRIX_CLI=1 ;;
     --with-headroom) WITH_HEADROOM=1 ;;
     --with-omniroute) WITH_OMNIROUTE=1 ;;
-    --all-tools) WITH_STRIX_CLI=1; WITH_HEADROOM=1 ;;
+    --all-tools) WITH_HEADROOM=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Option inconnue : $a"; usage; exit 1 ;;
   esac
@@ -80,6 +78,12 @@ fi
 install_skills() {
   step "Skills -> $SKILLS_DST ($MODE)"
   run mkdir -p "$SKILLS_DST"
+  # Retirer les liens qui pointent vers des skills supprimés du repo
+  for l in "$SKILLS_DST"/*; do
+    if [ -L "$l" ] && [ ! -e "$l" ] && case "$(readlink "$l")" in "$REPO_DIR"/skills/*) true;; *) false;; esac; then
+      run rm "$l"; ok "$(basename "$l") retiré (n'est plus dans le repo)"
+    fi
+  done
   for src in "$REPO_DIR"/skills/*/; do
     name="$(basename "$src")"; dst="$SKILLS_DST/$name"; src="${src%/}"
     if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
@@ -150,10 +154,6 @@ install_mcp() {
   # Playwright : aucune clé nécessaire
   mcp_add playwright playwright -- npx -y @playwright/mcp@latest
 
-  if [ -n "${PERPLEXITY_API_KEY:-}" ]; then
-    mcp_add perplexity perplexity -e PERPLEXITY_API_KEY="$PERPLEXITY_API_KEY" -- npx -y @perplexity-ai/mcp-server
-  else warn "perplexity ignoré : PERPLEXITY_API_KEY absent de $ENV_FILE"; note "MCP perplexity : clé manquante"; fi
-
   if [ -n "${FIRECRAWL_API_KEY:-}" ]; then
     mcp_add firecrawl firecrawl -e FIRECRAWL_API_KEY="$FIRECRAWL_API_KEY" -- npx -y firecrawl-mcp
   else warn "firecrawl ignoré : FIRECRAWL_API_KEY absent"; note "MCP firecrawl : clé manquante"; fi
@@ -169,15 +169,6 @@ install_mcp() {
 }
 
 # ---------------------------------------------------------------- outils optionnels
-install_strix_cli() {
-  step "CLI Strix"
-  have strix && { ok "déjà installé"; return; }
-  have docker || warn "Docker absent : Strix en a besoin pour ses sandboxes"
-  if have pipx; then run pipx install strix-agent; elif have uv; then run uv tool install strix-agent;
-  else err "ni pipx ni uv : installe-en un"; note "Strix : ÉCHEC"; return; fi
-  ok "Strix installé. Configure STRIX_LLM et LLM_API_KEY avant usage."
-  note "Strix CLI installé (ne teste QUE des apps à toi)"
-}
 install_headroom() {
   step "Headroom (mode MCP)"
   if ! have headroom; then
@@ -204,7 +195,6 @@ echo "${c_b}mes-skills-claude${c_0} -> $CLAUDE_DIR"
 [ "$DO_PLUGINS" = 1 ] && install_plugins
 [ "$DO_AGENT_REACH" = 1 ] && install_agent_reach
 [ "$DO_MCP" = 1 ] && install_mcp
-[ "$WITH_STRIX_CLI" = 1 ] && install_strix_cli
 [ "$WITH_HEADROOM" = 1 ] && install_headroom
 [ "$WITH_OMNIROUTE" = 1 ] && install_omniroute
 

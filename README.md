@@ -13,19 +13,18 @@ Les skills sont installés en **liens symboliques** dans `~/.claude/skills/`, do
 
 ## Ce qui est installé
 
+Uniquement des outils gratuits (ou avec un plan gratuit suffisant).
+
 | Nom | Type | Rôle | Par défaut |
 |---|---|---|---|
 | **find-skills** | skill | Cherche et installe d'autres skills (`npx skills find …`) | ✅ |
 | **claude-code-setup** (`claude-automation-recommender`) | skill officiel Anthropic | Analyse un projet et recommande hooks, MCP, skills, sous-agents | ✅ |
 | **task-observer** | skill | Observe tes sessions et améliore tes skills au fil du temps | ✅ |
-| **Strix** (9 skills) | skills | Pentest, OWASP Top 10, revue de sécu du code, CI | ✅ |
 | **claude-mem** | plugin | Mémoire persistante entre sessions Claude Code | ✅ |
 | **Agent Reach** | CLI + skill | Lecture de Twitter/X, Reddit, YouTube, GitHub… (lecture seule) | ✅ |
 | **Playwright** | MCP | Pilotage d'un navigateur | ✅ |
-| **Perplexity** | MCP | Recherche web avec sources | ✅ si clé |
-| **Firecrawl** | MCP | Scraping / extraction de pages | ✅ si clé |
-| **Composio** | MCP | Accès à des centaines d'apps (Gmail, Notion, Slack…) | ✅ si URL |
-| **Strix CLI** | outil | Le moteur de pentest lui-même (Docker requis) | `--with-strix-cli` |
+| **Firecrawl** | MCP | Scraping / extraction de pages (plan gratuit) | ✅ si clé |
+| **Composio** | MCP | Accès à des centaines d'apps (Gmail, Notion, Slack…), connexion OAuth | ✅ |
 | **Headroom** | MCP / proxy | Compresse le contexte pour économiser des tokens | `--with-headroom` |
 | **OmniRoute** | passerelle LLM | Routeur multi-fournisseurs | `--with-omniroute` (⚠️ lire plus bas) |
 
@@ -52,8 +51,6 @@ Le skill marche mieux s'il est chargé au début de chaque session. Ajoute cette
 
 ## ⚠️ À lire avant les options
 
-- **Strix** est un outil de pentest offensif. Ne l'utilise que sur **tes** projets ou avec une
-  autorisation écrite. Scanner un site tiers sans permission est illégal (art. 323-1 du Code pénal).
 - **OmniRoute** a eu plusieurs failles en 2026, dont une exécution de code à distance critique
   (CVE-2026-88062). Prends toujours la dernière version et laisse-le sur `localhost`. Évite d'y
   faire passer ton abonnement Claude : les conditions d'Anthropic encadrent l'usage des
