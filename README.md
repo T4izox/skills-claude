@@ -4,8 +4,8 @@ Ma config Claude Code portable : skills, plugins et connecteurs MCP, réinstalla
 sur n'importe quelle machine (poste 42, PC perso…) en deux commandes.
 
 ```bash
-git clone https://github.com/<ton-user>/mes-skills-claude.git ~/mes-skills-claude
-cd ~/mes-skills-claude && ./install.sh
+git clone https://github.com/T4izox/skills-claude.git ~/skills-claude
+cd ~/skills-claude && ./install.sh
 ```
 
 Les skills sont installés en **liens symboliques** dans `~/.claude/skills/`, donc un
@@ -67,7 +67,7 @@ Le skill marche mieux s'il est chargé au début de chaque session. Ajoute cette
 ## Mettre à jour
 
 ```bash
-cd ~/mes-skills-claude && git pull     # skills (liens symboliques)
+cd ~/skills-claude && git pull     # skills (liens symboliques)
 agent-reach update                     # Agent Reach
 claude plugin update claude-mem        # claude-mem
 ```
