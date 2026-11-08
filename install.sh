@@ -58,8 +58,16 @@ step() { echo; echo "${c_b}== $* ==${c_0}"; }
 run()  { if [ "$DRY" = 1 ]; then echo "  [dry-run] $*"; else "$@"; fi; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# Trouver la CLI claude même si elle n'est pas dans le PATH
+# (installeur natif -> ~/.local/bin, ancien installeur -> ~/.claude/local, npm -> ~/.npm-global/bin)
+if ! have claude; then
+  for d in "$HOME/.local/bin" "$HOME/.claude/local" "$HOME/.npm-global/bin" "$HOME/.local/share/npm/bin"; do
+    if [ -x "$d/claude" ]; then export PATH="$d:$PATH"; echo "ℹ CLI claude trouvée dans $d (absente du PATH)"; break; fi
+  done
+fi
+
 SUMMARY=()
-note() { SUMMARY+=("$*"); }
+note() { if [ "$DRY" = 1 ]; then SUMMARY+=("(simulation) $*"); else SUMMARY+=("$*"); fi; }
 
 # Clés d'API (jamais commitées : fichier hors du repo)
 if [ -f "$ENV_FILE" ]; then
