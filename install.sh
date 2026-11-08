@@ -1,33 +1,27 @@
 #!/usr/bin/env bash
-# Installe mes skills, plugins et connecteurs MCP pour Claude Code.
+# Installe mes skills et plugins (gratuits) pour Claude Code.
 # Usage : ./install.sh [options]   (./install.sh --help pour la liste)
 set -uo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 SKILLS_DST="$CLAUDE_DIR/skills"
-ENV_FILE="${MSC_ENV_FILE:-$HOME/.config/mes-skills-claude/.env}"
 
 MODE="link"        # link = symlinks (git pull met tout à jour) | copy
 DRY=0
-DO_SKILLS=1 DO_PLUGINS=1 DO_MCP=1 DO_AGENT_REACH=1
-WITH_HEADROOM=0 WITH_OMNIROUTE=0
+DO_SKILLS=1 DO_PLUGINS=1 DO_AGENT_REACH=1
 
 usage() {
 cat <<'EOF'
 Usage : ./install.sh [options]
 
-Par défaut : skills + plugin claude-mem + Agent Reach + connecteurs MCP.
+Installe : skills + plugin claude-mem + Agent Reach.
 
   --copy              Copier les skills au lieu de faire des liens symboliques
   --dry-run           Afficher ce qui serait fait, sans rien modifier
   --no-skills         Ne pas installer les skills
   --no-plugins        Ne pas installer claude-mem
-  --no-mcp            Ne pas configurer les connecteurs MCP
   --no-agent-reach    Ne pas installer Agent Reach
-  --with-headroom     Installer Headroom en mode MCP (compression de contexte)
-  --with-omniroute    Installer OmniRoute (passerelle LLM) - lire le README avant !
-  --all-tools         = --with-headroom
   -h, --help          Cette aide
 EOF
 }
@@ -38,11 +32,7 @@ for a in "$@"; do
     --dry-run) DRY=1 ;;
     --no-skills) DO_SKILLS=0 ;;
     --no-plugins) DO_PLUGINS=0 ;;
-    --no-mcp) DO_MCP=0 ;;
     --no-agent-reach) DO_AGENT_REACH=0 ;;
-    --with-headroom) WITH_HEADROOM=1 ;;
-    --with-omniroute) WITH_OMNIROUTE=1 ;;
-    --all-tools) WITH_HEADROOM=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Option inconnue : $a"; usage; exit 1 ;;
   esac
@@ -66,13 +56,6 @@ fi
 
 SUMMARY=()
 note() { if [ "$DRY" = 1 ]; then SUMMARY+=("(simulation) $*"); else SUMMARY+=("$*"); fi; }
-
-# Clés d'API (jamais commitées : fichier hors du repo)
-if [ -f "$ENV_FILE" ]; then
-  set -a; # shellcheck disable=SC1090
-  . "$ENV_FILE"; set +a
-  ok "Clés chargées depuis $ENV_FILE"
-fi
 
 # ---------------------------------------------------------------- skills
 install_skills() {
@@ -139,66 +122,14 @@ install_agent_reach() {
   fi
 }
 
-# ---------------------------------------------------------------- MCP
-mcp_has() { claude mcp get "$1" >/dev/null 2>&1; }
-mcp_add() { # nom, puis la commande après "claude mcp add -s user"
-  local name="$1"; shift
-  if mcp_has "$name"; then ok "$name (déjà configuré)"; note "MCP $name : déjà là"; return; fi
-  run claude mcp add -s user "$@" && ok "$name" && note "MCP $name ajouté" || { err "$name"; note "MCP $name : ÉCHEC"; }
-}
-install_mcp() {
-  step "Connecteurs MCP (scope user = tous tes projets)"
-  if ! have claude; then warn "CLI 'claude' introuvable, MCP ignorés"; note "MCP : CLI claude absent"; return; fi
-  if ! have npx; then warn "npx (Node.js) introuvable, MCP ignorés"; note "MCP : Node.js absent"; return; fi
-
-  # Playwright : aucune clé nécessaire
-  mcp_add playwright playwright -- npx -y @playwright/mcp@latest
-
-  if [ -n "${FIRECRAWL_API_KEY:-}" ]; then
-    mcp_add firecrawl firecrawl -e FIRECRAWL_API_KEY="$FIRECRAWL_API_KEY" -- npx -y firecrawl-mcp
-  else warn "firecrawl ignoré : FIRECRAWL_API_KEY absent"; note "MCP firecrawl : clé manquante"; fi
-
-  # Composio fournit une URL MCP propre à ton compte (dashboard Composio)
-  if [ -n "${COMPOSIO_MCP_URL:-}" ]; then
-    if [ -n "${COMPOSIO_API_KEY:-}" ]; then
-      mcp_add composio --transport http composio "$COMPOSIO_MCP_URL" --header "X-API-Key: $COMPOSIO_API_KEY"
-    else
-      mcp_add composio --transport http composio "$COMPOSIO_MCP_URL"
-    fi
-  else warn "composio ignoré : COMPOSIO_MCP_URL absent"; note "MCP composio : URL manquante"; fi
-}
-
-# ---------------------------------------------------------------- outils optionnels
-install_headroom() {
-  step "Headroom (mode MCP)"
-  if ! have headroom; then
-    if have pipx; then run pipx install "headroom-ai[mcp]"; elif have uv; then run uv tool install "headroom-ai[mcp]";
-    else err "ni pipx ni uv"; note "Headroom : ÉCHEC"; return; fi
-  fi
-  run headroom mcp install && ok "Headroom branché en MCP" && note "Headroom (MCP) installé" \
-    || { err "headroom mcp install a échoué"; note "Headroom : ÉCHEC"; }
-  echo "    Mode proxy (plus agressif) : lance 'headroom wrap claude' à la main si tu le veux."
-}
-install_omniroute() {
-  step "OmniRoute"
-  warn "OmniRoute a eu des failles critiques en 2026 (dont une RCE). Version récente obligatoire,"
-  warn "ne l'expose jamais hors de localhost. N'y branche pas ton abonnement Claude (voir README)."
-  have npm || { err "npm absent"; note "OmniRoute : ÉCHEC"; return; }
-  run npm install -g omniroute@latest && ok "OmniRoute installé (non branché à Claude Code)" \
-    && note "OmniRoute installé, NON activé (voir README)" || note "OmniRoute : ÉCHEC"
-}
-
 # ---------------------------------------------------------------- main
 echo "${c_b}mes-skills-claude${c_0} -> $CLAUDE_DIR"
 [ "$DRY" = 1 ] && warn "Mode dry-run : rien ne sera modifié"
 [ "$DO_SKILLS" = 1 ] && install_skills
 [ "$DO_PLUGINS" = 1 ] && install_plugins
 [ "$DO_AGENT_REACH" = 1 ] && install_agent_reach
-[ "$DO_MCP" = 1 ] && install_mcp
-[ "$WITH_HEADROOM" = 1 ] && install_headroom
-[ "$WITH_OMNIROUTE" = 1 ] && install_omniroute
 
 step "Résumé"
 for l in "${SUMMARY[@]}"; do echo "  - $l"; done
 echo
-echo "Redémarre Claude Code, puis vérifie avec /skills, /plugin et /mcp."
+echo "Redémarre Claude Code, puis vérifie avec /skills et /plugin."
