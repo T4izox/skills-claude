@@ -113,6 +113,8 @@ install_agent_reach() {
   fi
   # ATTENTION : le paquet PyPI 'agent-reach' n'est PAS ce projet. On installe depuis GitHub.
   run mkdir -p "$SKILLS_DST"   # setup ne lie le skill à Claude Code que si ce dossier existe
+  # uv met le binaire dans son dossier bin (souvent ~/.local/bin), pas forcément dans le PATH
+  uv_bin="$(uv tool dir --bin 2>/dev/null)"; [ -n "$uv_bin" ] && export PATH="$uv_bin:$PATH"
   if run uv tool install https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip \
      && run agent-reach setup >/dev/null; then
     [ -e "$SKILLS_DST/agent-reach" ] || run agent-reach skill link "$SKILLS_DST" >/dev/null
